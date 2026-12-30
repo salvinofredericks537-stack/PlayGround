@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>NEON / 2189</title>
+  <style>
+    :html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020409;font-family:"Arial Narrow",Inter,system-ui,sans-serif;touch-action:none}
+    canvas{display:block}
+    #hud{position:fixed;inset:0;color:#dffcff;pointer-events:none;text-shadow:0 0 12px #12d9ff}
+    .topbar{position:absolute;top:22px;left:28px;right:28px;height:46px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(95,224,255,.5)}
+    .brand{font-size:11px;letter-spacing:.34em;text-transform:uppercase}.brand b{font-size:18px;letter-spacing:.12em}.status{display:flex;gap:22px;font-size:10px;letter-spacing:.18em;text-transform:uppercase}.status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#65ffb4;box-shadow:0 0 10px #65ffb4;margin-right:7px}
+    #objective{position:absolute;left:28px;top:92px;width:310px;padding:13px 14px;border-left:2px solid #55daf0;background:linear-gradient(90deg,rgba(7,24,36,.78),transparent)}
+    #objective small{display:block;color:#68b1be;letter-spacing:.22em;font-size:8px;margin-bottom:7px}#objective strong{font-size:13px;letter-spacing:.12em}.progress{height:2px;background:rgba(150,235,255,.15);margin-top:11px}.progress div{height:100%;width:0;background:#73eaff;box-shadow:0 0 10px #73eaff;transition:.3s}
+    .bottom{position:absolute;left:28px;bottom:24px;display:flex;align-items:flex-end;gap:12px}.hex{width:54px;height:54px;border:1px solid rgba(143,229,255,.55);clip-path:polygon(25% 7%,75% 7%,100% 50%,75% 93%,25% 93%,0 50%);display:grid;place-items:center;background:rgba(5,20,30,.8);font-size:18px}.bars{width:200px}.bar{height:5px;margin:7px 0;background:rgba(130,180,195,.18);border:1px solid rgba(130,180,195,.12)}.bar div{height:100%;background:linear-gradient(90deg,#64d7ed,#b5fbff);width:82%;box-shadow:0 0 8px #64d7ed}.bar.energy div{width:64%;background:#9ee8b4;box-shadow:0 0 8px #9ee8b4}.coords{position:absolute;right:28px;bottom:24px;text-align:right;font-size:9px;letter-spacing:.18em;color:#88b0b8}
+    #crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:1px solid rgba(220,255,255,.7);border-radius:50%;box-shadow:0 0 8px #73daf0}
+    #start{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 55%,rgba(24,89,110,.15),rgba(1,3,7,.78) 60%,#020409);cursor:pointer}.start-panel{text-align:center;color:#dffaff}.start-panel h1{margin:0;font-size:clamp(42px,8vw,84px);letter-spacing:.15em;font-weight:300;text-shadow:0 0 28px rgba(95,219,255,.45)}.start-panel p{font-size:10px;letter-spacing:.38em;color:#86b7c1}.start-button{margin:28px auto 0;width:180px;border:1px solid #76ddf5;padding:13px 18px;font-size:10px;letter-spacing:.24em;background:rgba(40,137,163,.12);box-shadow:0 0 30px rgba(69,205,244,.12)}
+    #mobile{display:none;position:absolute;inset:auto 18px 20px 18px;justify-content:space-between;pointer-events:auto}.pad{width:108px;height:108px;border-radius:50%;border:1px solid rgba(123,220,245,.2);background:rgba(5,21,29,.28);position:relative}.pad:after{content:"";position:absolute;width:42px;height:42px;border-radius:50%;left:33px;top:33px;background:rgba(129,229,250,.12);border:1px solid rgba(129,229,250,.25)}.boost{width:74px;height:74px;border-radius:50%;border:1px solid rgba(255,181,105,.28);align-self:flex-end;display:grid;place-items:center;font-size:9px;letter-spacing:.12em;background:rgba(31,18,12,.38)}
+    @media(max-width:700px){.topbar{left:16px;right:16px}.status{gap:8px}.status span:nth-child(2){display:none}#objective{left:16px;top:78px;width:min(270px,70vw)}.bottom{left:16px;bottom:15px}.coords{display:none}#mobile{display:flex}.brand b{font-size:15px}.bars{width:130px}}
+  </style>
+</head>
+<body>
+  <div id="start"><div class="start-panel"><h1>NEON / 2189</h1><p>SECTOR 07 · NIGHT SHIFT</p><div class="start-button">ENTER THE CITY</div></div></div>
+  <div id="hud">
+    <div class="topbar"><div class="brand"><b>N/2189</b><br>ARC-COMMAND</div><div class="status"><span><i></i>LINK STABLE</span><span>SECTOR <b id="sector">07</b></span><span id="clock">02:14:06</span></div></div>
+    <div id="objective"><small>ACTIVE DIRECTIVE</small><strong id="mission">Locate the central nexus</strong><div class="progress"><div id="progress"></div></div></div>
+    <div id="crosshair"></div>
+    <div class="bottom"><div class="hex">◈</div><div class="bars"><div class="bar"><div></div></div><div class="bar energy"><div></div></div></div></div>
+    <div class="coords"><span id="coords">X 0326 · Z 0184</span><br>ALT 048.2M</div>
+    <div id="mobile"><div class="pad" id="pad"></div><div class="boost" id="boost">BOOST</div></div>
+  </div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x02050b); scene.fog=new THREE.FogExp2(0x07111c,.008);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,900); camera.position.set(0,5,32); camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(renderer.domElement);
+renderer.toneMapping=THREE.ReinhardToneMapping;renderer.toneMappingExposure=1.12;
+const hemi=new THREE.HemisphereLight(0x55789a,0x02030a,1.8);scene.add(hemi);const moon=new THREE.DirectionalLight(0x86aaff,2.1);moon.position.set(-40,90,20);moon.castShadow=true;scene.add(moon);
+const cyan=0x5ce8ff, magenta=0xff367b, amber=0xffb36b;
+const mats={dark:new THREE.MeshStandardMaterial({color:0x111923,roughness:.42,metalness:.78}),glass:new THREE.MeshStandardMaterial({color:0x182c3b,roughness:.18,metalness:.55,emissive:0x071a24,emissiveIntensity:.8}),road:new THREE.MeshStandardMaterial({color:0x080a0e,roughness:.82,metalness:.2}),light:new THREE.MeshBasicMaterial({color:0x79eaff}),pink:new THREE.MeshBasicMaterial({color:0xff3b78})};
+function box(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+// ground and broad avenue
+box(300,.25,300,mats.road,0,-.12,0);
+box(18,.03,300,mats.dark,0,.01,0);box(.12,.05,300,new THREE.MeshBasicMaterial({color:0x344c53}),-6,.04,0);box(.12,.05,300,new THREE.MeshBasicMaterial({color:0x344c53}),6,.04,0);
+// Roads and avenue lane lights
+for(let z=-140;z<145;z+=12){box(.06,.07,4,mats.light,-1.8,.06,z);box(.06,.07,4,mats.light,1.8,.06,z)}
+const buildings=[];let seed=19;function rnd(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}
+function building(x,z,w,d,h){const b=box(w,h,d,mats.dark,x,h/2,z);buildings.push(b);const roof=box(w*.92,.18,d*.92,mats.glass,x,h+.09,z); // roof machinery
+ for(let j=-d*.34;j<=d*.34;j+=d*.68)for(let k=-w*.34;k<=w*.34;k+=w*.68)box(.25,.25,.25,mats.light,x+k,h+.5,z+j)
+ // window strips
+ for(let y=3;y<h-1;y+=3.3){const strip=new THREE.MeshBasicMaterial({color:(rnd()>.55?cyan:magenta),transparent:true,opacity:.55});box(w+.02,.06,d*.75,strip,x,y,z)}
+ // vertical core
+ box(.35,h*1.02,.35,mats.light,x-w*.34,h/2,z-d*.36)
+}
+for(let i=-9;i<=9;i++){if(Math.abs(i)<2)continue;const side=i%2?1:-1;building(side*(18+rnd()*12),i*14+rnd()*5,6+rnd()*7,7+rnd()*8,18+rnd()*55)}
+for(let z=-140;z<=140;z+=22){building(-56-rnd()*35,z,12+rnd()*18,12+rnd()*14,25+rnd()*65);building(56+rnd()*35,z,12+rnd()*18,12+rnd()*14,25+rnd()*65)}
+// Central nexus
+box(24,.8,24,mats.glass,0,.4,-78);const nexus=new THREE.Group();scene.add(nexus);for(let i=0;i<3;i++){const r=10-i*2.2;const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.12,8,64),mats.light);ring.rotation.x=Math.PI/2;ring.position.set(0,7+i*7,-78);nexus.add(ring)}box(2,24,2,mats.light,0,12,-78);
+// elevated monorail
+const railZ=-3;box(.35,.35,300,mats.glass,-14,23,railZ);box(.35,.35,300,mats.glass,14,23,railZ);for(let z=-140;z<140;z+=20)box(.12,2.8,.12,mats.dark,-14,21.5,z);for(let z=-140;z<140;z+=20)box(.12,2.8,.12,mats.dark,14,21.5,z);
+// traffic
+const cars=[];function addCar(z,speed,color){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.5,4),new THREE.MeshStandardMaterial({color,roughness:.25,metalness:.8,emissive:color,emissiveIntensity:.12}));body.position.y=.55;g.add(body);const win=new THREE.Mesh(new THREE.BoxGeometry(1.55,.28,1.8),mats.glass);win.position.set(0,.88,-.2);g.add(win);const glow=new THREE.Mesh(new THREE.BoxGeometry(.08,.12,1.5),mats.light);glow.position.set(.95,.5,.7);g.add(glow);g.position.set(speed>0?-.5:1.2,.1,z);g.userData.speed=speed;scene.add(g);cars.push(g)}
+for(let z=-120;z<130;z+=18)addCar(z,18+Math.random()*8,0x19313c);for(let z=-130;z<120;z+=24)addCar(z,-14-Math.random()*10,0x4a1729);
+// particles / rain
+const pn=900, pa=new Float32Array(pn*3);for(let i=0;i<pn;i++){pa[i*3]=(Math.random()-.5)*180;pa[i*3+1]=Math.random()*80;pa[i*3+2]=(Math.random()-.5)*280}const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pa,3));const rain=new THREE.Points(pg,new THREE.PointsMaterial({color:0x88b9c8,size:.055,transparent:true,opacity:.5}));scene.add(rain);
+// atmosphere holograms
+function billboard(x,y,z,text,c){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const ctx=cv.getContext('2d');ctx.fillStyle='rgba(5,20,28,.75)';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#65dff6';ctx.strokeRect(4,4,504,120);ctx.fillStyle=text.startsWith('N')?'#ff557d':'#83edff';ctx.font='bold 54px monospace';ctx.fillText(text,34,82);const tex=new THREE.CanvasTexture(cv);const m=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,emissive:c}));m.position.set(x,y,z);m.rotation.y=.8;scene.add(m)}
+billboard(-38,29,-34,'KAIRO-CITY',0x55dfff);billboard(42,24,-62,'NOVA 09',0xff557d);
+let yaw=0,pitch=-.03,keys={},started=false,boost=false,touchX=0,touchY=0;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='ShiftLeft'||e.code==='ShiftRight')boost=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')boost=false});
+let drag=false,lastX=0,lastY=0;addEventListener('pointerdown',e=>{if(e.target.closest('#start'))return;drag=true;lastX=e.clientX;lastY=e.clientY});addEventListener('pointermove',e=>{if(!drag)return;yaw-= (e.clientX-lastX)*.002;pitch-= (e.clientY-lastY)*.0015;pitch=Math.max(-1.2,Math.min(.9,pitch));lastX=e.clientX;lastY=e.clientY});addEventListener('pointerup',()=>drag=false);
+const pad=document.getElementById('pad');pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);const r=pad.getBoundingRect();touchX=(e.clientX-r.left-54)/54;touchY=(e.clientY-r.top-54)/54});pad.addEventListener('pointermove',e=>{if(!pad.hasPointerCapture(e.pointerId))return;const r=pad.getBoundingRect();touchX=(e.clientX-r.left-54)/54;touchY=(e.clientY-r.top-54)/54});pad.addEventListener('pointerup',()=>{touchX=0;touchY=0});document.getElementById('boost').addEventListener('pointerdown',()=>boost=true);document.getElementById('boost').addEventListener('pointerup',()=>boost=false);
+document.getElementById('start').addEventListener('click',()=>{document.getElementById('start').style.display='none';started=true});
+function clock(){const d=new Date();document.getElementById('clock').textContent=d.toLocaleTimeString('en-GB',{hour12:false})}
+setInterval(clock,1000);let t=0,last=performance.now();
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;if(started){let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-(touchY*.8),r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(touchX*.8);const sp=(boost?24:10)*dt;const dx=-Math.sin(yaw)*f+r*Math.cos(yaw);const dz=-Math.cos(yaw)*f-r*Math.sin(yaw);camera.position.x+=dx*sp;camera.position.z+=dz*sp;camera.position.x=Math.max(-34,Math.min(34,camera.position.x));camera.position.z=Math.max(-132,Math.min(132,camera.position.z));camera.rotation.y=yaw;camera.rotation.x=pitch;document.getElementById('coords').textContent=`X ${String(Math.round(camera.position.x+400)).padStart(4,'0')} · Z ${String(Math.round(camera.position.z+400)).padStart(4,'0')}`;const dist=Math.max(0,80-Math.abs(camera.position.z+78));document.getElementById('progress').style.width=Math.max(0,100-dist*1.25)+'%';if(dist<18){document.getElementById('mission').textContent='Nexus synchronized'}else if(camera.position.z<-55)document.getElementById('mission').textContent='Approach the central nexus'}
+for(const c of cars){c.position.z+=c.userData.speed*dt;if(c.position.z>145)c.position.z=-145;if(c.position.z<-145)c.position.z=145}nexus.rotation.y=t*.08;nexus.children.forEach((r,i)=>r.rotation.z=t*(.12+i*.04));rain.position.y=((t*8)%80)-40;const pos=pg.attributes.position.array;for(let i=1;i<pn*3;i+=3){pos[i]-=28*dt;if(pos[i]<0)pos[i]=80}pg.attributes.position.needsUpdate=true;renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
